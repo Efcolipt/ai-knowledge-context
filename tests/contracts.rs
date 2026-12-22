@@ -123,7 +123,11 @@ fn skill_frontmatter_and_cli_stay_aligned() {
         assert_eq!(tokens[0..3], ["name", name, "description"]);
         assert!(!tokens[3].is_empty() && tokens[3].len() < 1024);
         for arg in guide.split_whitespace().filter(|s| s.starts_with("--")) {
+            // The frontmatter fence of an example is not a flag.
             let flag = arg.trim_matches(|c: char| !c.is_alphabetic());
+            if flag.is_empty() {
+                continue;
+            }
             assert!(
                 cmd.get_subcommands()
                     .flat_map(|c| c.get_arguments())

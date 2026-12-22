@@ -18,7 +18,7 @@ Commands:
   pack     Select task evidence and fit the entire response to a budget
   impact   Map changed files to affected rules and their inbound links
   eval     Measure retrieval and delivery on fixed JSONL cases
-  skill    Manage the optional project-scoped workflow
+  skill    Manage the optional project-scoped agent Skills
 
 Options:
   -C <DIR>
@@ -142,7 +142,7 @@ Options:
           Fail on warnings as well as errors
 
       --base <REV>
-          Compare committed paths from this local revision
+          Add paths changed since the merge base with this local revision
 
       --config <FILE>
           Read a specific workspace configuration
@@ -353,7 +353,7 @@ Options:
 
 
       --link-depth <LINK_DEPTH>
-          Optional neighbor expansion, 0 or 1
+          Use links from matching concepts, 0 or 1. A linked concept that matches nothing else is added only when it declares the requested role
 
       --allow-partial
           Skip recoverable conformance errors and mark the packet partial
@@ -383,7 +383,7 @@ Options:
           Fail when no concepts match
 
       --base <REV>
-          Compare committed paths from this local revision
+          Add paths changed since the merge base with this local revision
 
       --head <REV>
           End revision, defaulting to HEAD
@@ -407,7 +407,7 @@ Options:
 
 
       --base <REV>
-          Compare committed paths from this local revision
+          Add paths changed since the merge base with this local revision
 
       --config <FILE>
           Read a specific workspace configuration
@@ -486,13 +486,13 @@ Options:
 ## `openctx skill`
 
 ```text
-Manage the optional project-scoped workflow
+Manage the optional project-scoped agent Skills
 
 Usage: openctx skill [OPTIONS] <COMMAND>
 
 Commands:
   print    Print the embedded Markdown exactly
-  install  Install in the chosen project directory
+  install  Install all Skills in the chosen project directory
   check    Compare installed bytes with this build
 
 Options:
@@ -528,7 +528,17 @@ Options:
 ```text
 Print the embedded Markdown exactly
 
-Usage: openctx skill print [OPTIONS]
+Usage: openctx skill print [OPTIONS] [SKILL]
+
+Arguments:
+  [SKILL]
+          Skill to print
+
+          [default: workflow]
+
+          Possible values:
+          - workflow: Read project rules for a task
+          - author:   Write, retire and validate project rules
 
 Options:
   -C <DIR>
@@ -561,7 +571,7 @@ Options:
 ## `openctx skill install`
 
 ```text
-Install in the chosen project directory
+Install all Skills in the chosen project directory
 
 Usage: openctx skill install [OPTIONS] --target <TARGET>
 
@@ -582,7 +592,7 @@ Options:
           Use a single local OKF root with default settings
 
       --replace
-          Replace a modified installation at the owned path
+          Replace modified installations at the owned paths
 
       --format <FORMAT>
           Emit JSON, or Markdown for pack and get

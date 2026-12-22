@@ -119,6 +119,7 @@ pub(super) enum Action {
 pub(super) enum Skill {
     /// Print the embedded Markdown exactly.
     Print {
+        /// Skill to print.
         #[arg(value_enum, default_value = "workflow")]
         skill: Guide,
     },
