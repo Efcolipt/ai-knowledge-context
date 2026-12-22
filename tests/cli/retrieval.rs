@@ -361,7 +361,8 @@ fn sentences_match_topics_and_plurals_only() {
     let p = find("Add a test for the refunds");
     assert_eq!(ids(&p), ["local:refund"]);
     assert_eq!(p["items"][0]["explain"]["terms"], json!(["refunds"]));
-    for task in ["Fix it for the next release", "the", "logging"] {
+    rule(cwd, "short", "", "Keep it short.");
+    for task in ["Make the turbine report its speed", "the", "logging"] {
         assert_eq!(find(task)["outcome"], "empty", "{task}");
     }
 }
@@ -389,6 +390,20 @@ fn a_path_match_outranks_any_text_match() {
     assert_eq!(ids(&p), ["local:zone", "local:text"]);
     let score = |i: usize| p["items"][i]["score_micros"].as_u64().unwrap();
     assert!(score(0) < score(1));
+    rule(cwd, "named", "", "Named, named and named again.");
+    let p = ok(
+        cwd,
+        &[
+            "pack",
+            "--task",
+            "local:named",
+            "--path",
+            "src/pay.rs",
+            "--max-items",
+            "1",
+        ],
+    );
+    assert_eq!(ids(&p), ["local:named"]);
 }
 #[test]
 fn a_retired_title_leads_to_the_replacement() {

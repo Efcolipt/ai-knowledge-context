@@ -51,11 +51,12 @@ impl Hit {
         micros(self.weights().iter().sum())
     }
 
-    /// Rank mandatory documents first, then path matches, then the total score.
-    /// BM25 has no upper bound, so a fixed path weight alone cannot keep a rule for
-    /// the changed files above unrelated text matches.
+    /// Rank mandatory documents first, then exact names and path matches, then the rest,
+    /// each by total score. BM25 has no upper bound, so fixed weights alone cannot keep
+    /// a rule for the changed files above unrelated text matches.
     fn priority(&self) -> (bool, bool, u64) {
-        (self.required, !self.patterns.is_empty(), self.score())
+        let named = self.exact || !self.patterns.is_empty();
+        (self.required, named, self.score())
     }
 
     /// Label positive signals and include mandatory status assigned during packet fitting.
@@ -113,10 +114,13 @@ pub(crate) fn rank(
     let normalized = query.join(" ");
     let mut terms = Terms::new();
     for word in query {
-        if !STOP_WORDS.contains(&word.as_str()) {
-            terms
-                .entry(fold(word.clone()))
-                .or_insert(Term { word, idf: 0. });
+        let key = fold(word.clone());
+        // Folding turns "its" into "it", so both forms are checked.
+        if ![&word, &key]
+            .iter()
+            .any(|w| STOP_WORDS.contains(&w.as_str()))
+        {
+            terms.entry(key).or_insert(Term { word, idf: 0. });
         }
     }
     let mut gaps = BTreeMap::new();

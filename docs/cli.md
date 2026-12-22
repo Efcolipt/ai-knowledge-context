@@ -534,11 +534,11 @@ Arguments:
   [SKILL]
           Skill to print
 
-          [default: workflow]
-
           Possible values:
           - workflow: Read project rules for a task
           - author:   Write, retire and validate project rules
+
+          [default: workflow]
 
 Options:
   -C <DIR>
@@ -565,7 +565,7 @@ Options:
           Disable terminal colors
 
   -h, --help
-          Print help
+          Print help (see a summary with '-h')
 ```
 
 ## `openctx skill install`

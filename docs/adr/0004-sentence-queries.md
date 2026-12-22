@@ -7,8 +7,8 @@ An agent describes a task in a sentence and usually knows the changed files. The
 `lexical-v2` changes selection as follows.
 
 - Queries drop the 33 English function words of the default Lucene stop set. Fields keep them, so document lengths and the scores of other words stay the same.
-- Queries and fields fold English plurals to one key. Titles, tags and IDs still need the exact words for the exact-match bonus.
-- Path matches form a priority tier between mandatory concepts and text matches. The bonus stays in the score.
+- Queries and fields fold a singular and its regular English plural to one key. Titles, tags and IDs still need the exact words for the exact-match bonus.
+- Exact names and path matches form a priority tier between mandatory concepts and text matches. The bonuses stay in the score.
 - An exact retired title or tag leads to the replacement, as an exact retired ID already did. Retired prose still promotes nothing.
 - Excerpt sections are ordered by the summed `idf` of their distinct query terms instead of their number.
 - A packet with an excerpt is `partial`. The `excerpt` field and all other v1 fields keep their meaning.

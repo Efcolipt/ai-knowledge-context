@@ -49,16 +49,16 @@ pub(crate) const STOP_WORDS: [&str; 33] = [
 /// A key need not be a word. For example, `cookies` and `cookie` both become `cooky`.
 /// Verb forms stay distinct, so `logging` does not match a rule about logs.
 pub(crate) fn fold(mut word: String) -> String {
-    if word.len() > 2 && word.ends_with('s') && !word.ends_with("ss") && !word.ends_with("us") {
+    if word.len() > 2 && word.ends_with('s') && !word.ends_with("ss") {
         word.pop();
     }
-    if word.ends_with("ie") {
+    let ends = |endings: &[&str]| word.len() > 3 && endings.iter().any(|s| word.ends_with(s));
+    if ends(&["ie"]) {
         word.truncate(word.len() - 2);
         word.push('y');
-    } else if ["che", "she", "sse", "xe"]
-        .iter()
-        .any(|s| word.ends_with(s))
-    {
+    } else if ends(&["use", "iase"]) {
+        word.truncate(word.len() - 2);
+    } else if ends(&["che", "she", "sse", "xe"]) {
         word.pop();
     }
     word
@@ -214,11 +214,16 @@ mod tests {
             ("match", "matches"),
             ("address", "addresses"),
             ("index", "indexes"),
+            ("status", "statuses"),
+            ("alias", "aliases"),
+            ("cause", "causes"),
+            ("use", "uses"),
+            ("cpu", "cpus"),
             ("id", "ids"),
         ] {
             assert_eq!(key(one), key(many));
         }
-        for word in ["is", "status", "access", "logging", "правила"] {
+        for word in ["is", "us", "access", "logging", "правила"] {
             assert_eq!(key(word), word);
         }
     }
