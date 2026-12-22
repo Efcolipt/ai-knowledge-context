@@ -22,7 +22,7 @@ fn unavailable() -> Error {
     Error::new(
         3,
         "GIT_UNAVAILABLE",
-        "Cannot compare local commits. Check the repository, Git installation and local references.",
+        "Cannot compare local commits. Check the repository, Git installation, local references and history depth.",
     )
 }
 
@@ -115,6 +115,7 @@ fn validate(rev: &str) -> Result<()> {
 }
 
 /// Resolve both revisions to commits, then collect sorted paths under the workspace.
+/// The diff starts at their merge base, so later commits on the base branch are left out.
 /// The NUL-delimited diff preserves spaces. Disabling rename detection keeps both paths.
 pub(crate) fn compare(root: &Path, base: &str, head: &str) -> Result<Comparison> {
     validate(base)?;
@@ -160,8 +161,7 @@ pub(crate) fn compare(root: &Path, base: &str, head: &str) -> Result<Comparison>
             "--no-ext-diff",
             "--no-textconv",
             "--ignore-submodules=all",
-            &base,
-            &head,
+            &format!("{base}...{head}"),
             "--",
         ],
     )?;

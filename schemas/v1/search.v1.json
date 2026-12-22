@@ -145,6 +145,29 @@
     "snapshot_id": {
       "pattern": "^[0-9a-f]{64}$",
       "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}:(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1F\\x7F]+)*$",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     }
   },
   "required": [

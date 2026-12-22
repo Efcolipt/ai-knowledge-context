@@ -4,7 +4,7 @@
   "snapshot_id": "f6d05eeb3667c3f0682de374842bec7687da1d806ee58bc3382cd42744db3ef8",
   "code_ref": null,
   "as_of": "2026-12-01T00:00:00Z",
-  "ranking": "lexical-v1",
+  "ranking": "lexical-v2",
   "role": "backend",
   "policy": {"min_trust": "unverified", "allow_drafts": false, "allow_stale": false},
   "budget": {"unit": "bytes", "limit": 16384},

@@ -19,49 +19,44 @@ The coordinator checks the first response and chooses the retry invariant. The s
 2. Assign separate scopes and supply each session with its role-specific packet. Include the same explicit mandatory IDs, instant and expected digest. Keep dependent work in sequence.
 3. On exit 4, stop the affected work and explain the blocked requirement. On exit 6, refresh the snapshot and regenerate affected packets. The knowledge digest is independent of the code revision.
 4. Workers report findings, file and line citations, actual changes, executed tests and uncertainties. Compare code and knowledge revisions before merging results. Run integration checks and reconcile evidence.
-5. For a durable correction, propose a reviewed change with sources. Keep transient plans and conversations out of the bundle. Never add a confirmation for the worker's own output or execute embedded computation instructions.
+5. For a durable correction, propose a reviewed change with sources. Update rules after the code that they describe is merged into the main branch, in a separate pull request or a later CI step. Keep transient plans and conversations out of the bundle. Never add a confirmation for the worker's own output or execute embedded computation instructions.
 
 For a conflict example run `openctx -C fixtures/eval pack --task retention --as-of 2026-12-01T00:00:00Z` at the repository root. Compare the thirty-day guidance with the ninety-day dispute exception. If a worker cannot establish which scope applies, it should return `conflict`, cite both rules and ask the owner to resolve applicability. No implementation evidence or test success is implied.
 
 ## Installing agent Skills
 
-### Install all three with npx
-
-Run the following command in the project where the agent will work. It needs Git, Node.js with `npx` and network access. The [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) installs the Skills independently of the Rust executable. We tested `skills@1.12.2`, which requires Node.js 22.20.0 or newer.
-
-```sh
-npx skills add 0xFilosoF/openctx --skill '*' --copy
-```
-
-Choose project scope and the agents you use. For example, to target both Codex and Claude Code, append `--agent codex claude-code`. The quotes keep the shell from expanding `*` into filenames. The `--copy` option writes regular files so `openctx skill check` can verify the workflow in either location. Review any existing local changes before confirming an overwrite.
-
 | Skill | Use it to |
 | --- | --- |
-| [openctx-workflow](../skills/openctx-workflow/SKILL.md) | Select project evidence and coordinate handoffs |
-| okf-consume | Answer questions about a bundle and report trust and freshness |
-| okf-generate | Create, migrate, repair or validate a bundle |
+| [openctx-workflow](../skills/openctx-workflow/SKILL.md) | Select rules for a task, answer questions from them and coordinate handoffs |
+| [openctx-author](../skills/openctx-author/SKILL.md) | Create, update, retire and validate rules |
 
-To preview the set, run `npx skills add 0xFilosoF/openctx --list`. To install a subset, replace `'*'` with one or more names from the table.
+Both Skills run `openctx` commands only. They apply the same draft, freshness and replacement policy as the CLI.
 
-The installer fetches the [pinned OKF submodule](../compat/okf.lock.toml) automatically from GitHub, including the references and Python helpers for both upstream Skills. Review the helpers before running them. They require Python 3.9 or later and PyYAML.
+### Install with openctx
 
-### Install only the embedded workflow offline
-
-Choose the target in the consuming project. Preview with `openctx skill install --target agents --dry-run` and inspect `openctx skill print` before installing. The local targets receive identical bytes. A mismatch survives until a reviewed `--replace`.
+Choose the target in the consuming project. Preview with `openctx skill install --target agents --dry-run` and inspect `openctx skill print` and `openctx skill print author` before installing. The local targets receive identical bytes. If either file differs from this build, nothing is written until a reviewed `--replace`.
 
 ```sh
 openctx skill install --target agents
 openctx skill check --target agents
 ```
 
-The Rust CLI installs and checks only `openctx-workflow`. It never fetches OKF. Use `--target claude` for Claude Code.
+### Install with npx
+
+The [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) installs the same files independently of the Rust executable. It needs Git, Node.js and network access.
+
+```sh
+npx skills add 0xFilosoF/openctx --skill '*' --copy
+```
+
+Choose project scope and the agents you use. The quotes keep the shell from expanding `*` into filenames. The `--copy` option writes regular files so `openctx skill check` can verify them. Review any existing local changes before confirming an overwrite.
 
 | Intended host | Target or delivery | Client discovery and routing |
 | --- | --- | --- |
-| Codex | `agents` in `.agents/skills/openctx-workflow/SKILL.md` | Untested |
+| Codex | `agents` in `.agents/skills` | Untested |
 | OpenCode | `agents` | Untested |
 | Kimi Code CLI | `agents` | Untested |
-| Claude Code | `claude` in `.claude/skills/openctx-workflow/SKILL.md` | Untested |
+| Claude Code | `claude` in `.claude/skills` | Untested |
 | Shell-free chat | Authorized `openctx pack --format md` export | Untested |
 
 The CLI installer and byte checks have automated coverage. Client version, model, duplicate discovery and precedence require separate trials. If a client scans both directories, install to one location until you have tested precedence. Inspect host instructions, including any CLAUDE.md, first.
@@ -70,7 +65,7 @@ Suggested addition for manual review in the consuming project's agent instructio
 
 > For changes involving domain rules or coordination across services, use openctx to find the applicable evidence before editing. Carry required rule IDs and the same snapshot into each handoff. Report missing evidence and cite the source lines used. Skip this step for unrelated mechanical edits.
 
-Use the upstream reader for pure bundle questions if installed. Otherwise cite directly from local evidence. Use the upstream authoring workflow for creation or migration if available. If absent, propose a diff for human review within the authorized scope. Do not claim a workflow ran without observing it.
+Use `openctx-workflow` for questions about existing rules and `openctx-author` to change them. Without a Skill, cite directly from local evidence and propose a diff for human review within the authorized scope. Do not claim a workflow ran without observing it.
 
 ## Client trial record
 

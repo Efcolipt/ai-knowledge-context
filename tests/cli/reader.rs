@@ -118,7 +118,8 @@ fn trust_and_deadline_boundaries() {
         assert_eq!(v["metadata"]["trust"], trust);
         assert_eq!(v["metadata"]["freshness"], fresh);
     }
-    response(cwd, &["get", "local:malformed"], 4);
+    let e = response(cwd, &["get", "local:malformed"], 4);
+    assert_eq!(e["message"], "Cannot read local:malformed (stale).");
     let v = ok(
         cwd,
         &[

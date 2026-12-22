@@ -4,7 +4,7 @@
 //! because an optional hit and all of its obligations must fit together.
 
 mod rank;
-pub(crate) use rank::{Hit, Ranked, Strategy, rank};
+pub(crate) use rank::{Hit, Ranked, Strategy, micros, rank};
 use {
     crate::{domain::*, index::Index, okf::Concept},
     std::collections::{BTreeMap, BTreeSet},

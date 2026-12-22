@@ -30,6 +30,7 @@ schemas/v1/result.v1.json
 schemas/v1/search.v1.json
 schemas/v1/skill.v1.json
 schemas/v1/version.v1.json
+skills/openctx-author/SKILL.md
 skills/openctx-workflow/SKILL.md
 src/adapters/fs/mod.rs
 src/adapters/fs/snapshot.rs

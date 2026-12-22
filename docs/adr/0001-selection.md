@@ -1,6 +1,6 @@
 # 0001 · Deterministic local selection
 
-Accepted for the source preview.
+Accepted for the source preview. [ADR 0004](0004-sentence-queries.md) replaces the ranking revision.
 
 The engine uses a sorted dense concept table, postings, field equality and an explicit graph. Apply bundle, lifecycle and trust filters before BM25 statistics. Match case-sensitive code paths, then apply role and trust boosts only to relevant candidates. One optional neighbor hop is independent of the sorted required closure. Retired bodies stay outside ranking. Body text remains untrusted.
 

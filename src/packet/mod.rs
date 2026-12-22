@@ -7,8 +7,8 @@ pub(crate) mod render;
 use {
     crate::{
         domain::*,
-        index::{Index, Terms, words},
-        retrieval::{Hit, Ranked, closure},
+        index::{Index, Terms, fold, words},
+        retrieval::{Hit, Ranked, closure, micros},
     },
     std::{
         collections::{BTreeMap, BTreeSet},
@@ -88,7 +88,8 @@ struct Fitter<'a> {
     index: &'a Index,
     req: &'a Resolved,
     hits: BTreeMap<usize, &'a Hit>,
-    incomplete: bool,
+    /// Snapshot warnings. Any of them makes the packet partial.
+    scan: Vec<Value>,
 }
 impl Fitter<'_> {
     /// Convert a body byte range to a citation with inclusive source line numbers.
@@ -138,10 +139,7 @@ impl Fitter<'_> {
         if min_bytes > ceiling {
             return None;
         }
-        let mut warnings = Vec::new();
-        if self.incomplete {
-            warnings.push(json!({"code":"INCOMPLETE_SCAN","message":"Malformed files were excluded. Run openctx check."}))
-        }
+        let mut warnings = self.scan.clone();
         let mut items = Vec::new();
         let mut ids = Vec::new();
         for pick in &state.picks {
@@ -150,11 +148,12 @@ impl Fitter<'_> {
             ids.push(d.id.clone());
             warnings.extend(d.warnings.iter().map(|w| w.warning(&d.id)));
         }
-        let outcome = if self.incomplete {
+        let cut = state.picks.iter().any(|p| p.excerpt.is_some());
+        let outcome = if !self.scan.is_empty() {
             "partial"
         } else if items.is_empty() {
             "empty"
-        } else if state.omitted.is_empty() {
+        } else if state.omitted.is_empty() && !cut {
             "ok"
         } else {
             "partial"
@@ -201,7 +200,8 @@ impl Fitter<'_> {
         }
     }
 
-    /// Try whole sections before blocks, ordering each group by term overlap and source offset.
+    /// Try whole sections before blocks, ordering each group by the total weight of
+    /// its distinct query terms and then by source offset.
     fn excerpts(&self, h: &Hit, terms: &Terms) -> Vec<Range<usize>> {
         let body = &self.index.docs[h.doc].body;
         let indirect = !h.patterns.is_empty() || !h.parents.is_empty();
@@ -215,11 +215,17 @@ impl Fitter<'_> {
                 let score = if terms.is_empty() {
                     0
                 } else {
-                    words(&body.visible[unit.visible.clone()])
+                    let found: BTreeSet<_> = words(&body.visible[unit.visible.clone()])
                         .into_iter()
-                        .filter(|s| terms.contains(s))
-                        .collect::<BTreeSet<_>>()
-                        .len()
+                        .map(fold)
+                        .collect();
+                    micros(
+                        found
+                            .iter()
+                            .filter_map(|key| terms.get(key))
+                            .map(|t| t.idf)
+                            .sum(),
+                    )
                 };
                 if score > 0 || indirect {
                     ranked.push((std::cmp::Reverse(score), unit.raw.start, unit.raw.end))
@@ -247,7 +253,7 @@ pub(crate) fn pack(index: &Index, req: &Resolved, ranked: &Ranked) -> Result<Ren
         index,
         req,
         hits: ranked.hits.iter().map(|h| (h.doc, h)).collect(),
-        incomplete: index.errors() > 0,
+        scan: index.warnings(),
     };
     admit(&fitter, ranked, None)
 }

@@ -88,7 +88,7 @@ impl Workspace {
 
     /// Reject a snapshot with conformance errors and attach its findings to the error.
     pub(crate) fn complete(&self) -> Result<()> {
-        if self.index.errors() != 0 {
+        if self.index.errors().next().is_some() {
             return Err(Error::new(
                 5,
                 "CHECK_FAILED",
@@ -172,7 +172,7 @@ impl Workspace {
         }
         Ok(
             json!({"schema":"search.v1","as_of":utc(req.as_of),"snapshot_id":index.snapshot,
-            "outcome":if matches.is_empty(){"empty"}else{"ok"},"matches":matches,"omitted":ranked.gaps}),
+            "outcome":if matches.is_empty(){"empty"}else{"ok"},"matches":matches,"omitted":ranked.gaps,"warnings":index.warnings()}),
         )
     }
 
@@ -183,20 +183,23 @@ impl Workspace {
             return Err(Error::usage("Use a qualified concept ID."));
         }
         let index = &self.index;
-        let &i = index.ids.get(id).ok_or_else(Error::no_match)?;
+        let missing = |why: &str| Error::new(4, "NO_MATCH", format!("Cannot read {id} ({why})."));
+        let &i = index.ids.get(id).ok_or_else(|| {
+            index.errors().next().map_or_else(Error::no_match, |_| {
+                missing("not found, and malformed files were excluded")
+            })
+        })?;
         if !req.includes(&index.docs[i].alias) {
             return Err(Error::no_match());
         }
         let (i, redirects) = if original {
             (i, vec![])
         } else {
-            retrieval::redirect(index, i).map_err(|why| {
-                Error::new(4, "NO_MATCH", format!("Cannot follow redirect ({why})."))
-            })?
+            retrieval::redirect(index, i).map_err(missing)?
         };
         let d = &index.docs[i];
-        if !original && retrieval::exclusion(d, req).is_some() {
-            return Err(Error::no_match());
+        if !original && let Some(why) = retrieval::exclusion(d, req) {
+            return Err(missing(why));
         }
         let mut result = json!({"schema":"get.v1","snapshot_id":index.snapshot,"as_of":utc(req.as_of),
             "id":d.id,"file":d.file,"sha256":d.hash,"metadata":d.projection(req.as_of),"body":d.body.text,"warnings":d.warnings,
@@ -207,8 +210,8 @@ impl Workspace {
         Ok(result)
     }
 
-    /// Map changed paths to matching rules and their direct inbound references.
-    /// Unknown Markdown paths under configured roots are reported separately.
+    /// Map changed paths to matching rules and the rules that link to or require them.
+    /// Missing and malformed Markdown files under configured roots are reported separately.
     pub(crate) fn impact(&self, req: &Resolved) -> Result<Value> {
         let index = &self.index;
         let mut unresolved = BTreeSet::new();
@@ -242,7 +245,9 @@ impl Workspace {
                 }
             }
         }
-        unresolved.retain(|path| !index.markdown_files.contains(*path));
+        unresolved.retain(|path| {
+            !index.markdown_files.contains(*path) || index.errors().any(|d| d.file == **path)
+        });
         let inbound: Vec<_> = indirect
             .into_iter()
             .filter(|(i, _)| !direct.contains_key(i))
@@ -256,7 +261,7 @@ impl Workspace {
             json!({"schema":"impact.v1","snapshot_id":index.snapshot,"paths":req.paths,
             "code_base":req.comparison.as_ref().map(|r|&r.base),"code_ref":req.comparison.as_ref().map(|r|&r.head),
             "scope":if req.comparison.is_some(){"Committed changes and explicit paths. Unstaged and untracked changes are excluded. Knowledge is local."}else{"Explicit paths and local knowledge."},
-            "direct":direct.into_values().collect::<Vec<_>>(),"indirect":inbound,"unresolved":unresolved}),
+            "direct":direct.into_values().collect::<Vec<_>>(),"indirect":inbound,"unresolved":unresolved,"warnings":index.warnings()}),
         )
     }
 }

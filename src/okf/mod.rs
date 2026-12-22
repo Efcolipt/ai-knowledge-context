@@ -73,7 +73,7 @@ impl Concept {
     }
 }
 
-/// Mask known credential keys recursively and sanitize resource references.
+/// Mask known credential keys recursively and sanitize resource references and URLs in text.
 /// Free-form text can still contain sensitive information.
 fn redact(v: &mut Value) {
     match v {
@@ -101,7 +101,7 @@ fn redact(v: &mut Value) {
                 }
             }
         }
-        Value::String(s) if s.contains("://") || s.starts_with("//") => *s = links::sanitize(s),
+        Value::String(s) if s.contains("//") => *s = links::sanitize_text(s),
         _ => {}
     }
 }

@@ -298,7 +298,7 @@ fn exact_byte_boundary_and_atomic_excerpts() {
     assert_eq!(partial["items"][0]["excerpt"], true);
     assert_eq!(partial["items"][0]["lines"], json!([4, 6]));
     assert_eq!(partial["items"][0]["text"], "# Topic\n\nImportant café.");
-    assert_eq!(partial["outcome"], "ok");
+    assert_eq!(partial["outcome"], "partial");
     for content in [
         format!("- First\n- Listing {}", "tail ".repeat(500)),
         format!("```txt\nListing {}\n```", "tail ".repeat(500)),
@@ -314,6 +314,101 @@ fn exact_byte_boundary_and_atomic_excerpts() {
             "BUDGET_TOO_SMALL"
         );
     }
+}
+#[test]
+fn excerpts_prefer_rare_terms_over_common_ones() {
+    let dir = project();
+    let cwd = dir.path();
+    for id in ["first", "second"] {
+        rule(cwd, id, "", "Wrong names in fields");
+    }
+    rule(
+        cwd,
+        "card",
+        "",
+        &format!(
+            "# Background\n\nThe names of fields were wrong.\n\n# Must\n\nNever charge a card twice.\n\n# Rest\n\n{}",
+            "oversized ".repeat(480)
+        ),
+    );
+    let p = ok(
+        cwd,
+        &[
+            "pack",
+            "--task",
+            "names of fields are wrong when I charge a card",
+            "--max-bytes",
+            "1200",
+            "--max-items",
+            "1",
+            "--as-of",
+            CLOCK,
+        ],
+    );
+    assert_eq!(ids(&p), ["local:card"]);
+    assert_eq!(
+        p["items"][0]["text"],
+        "# Must\n\nNever charge a card twice."
+    );
+}
+#[test]
+fn sentences_match_topics_and_plurals_only() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(cwd, "refund", "", "Return the funds within a week.");
+    rule(cwd, "storage", "", "Keep the logs for a month.");
+    let find = |task| ok(cwd, &["pack", "--task", task, "--explain"]);
+    let p = find("Add a test for the refunds");
+    assert_eq!(ids(&p), ["local:refund"]);
+    assert_eq!(p["items"][0]["explain"]["terms"], json!(["refunds"]));
+    for task in ["Fix it for the next release", "the", "logging"] {
+        assert_eq!(find(task)["outcome"], "empty", "{task}");
+    }
+}
+#[test]
+fn a_path_match_outranks_any_text_match() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(
+        cwd,
+        "text",
+        "",
+        "charge card invoice ledger receipt currency",
+    );
+    rule(cwd, "zone", "x-openctx-paths: [src/**]\n", "Unrelated");
+    let p = ok(
+        cwd,
+        &[
+            "pack",
+            "--task",
+            "charge card invoice ledger receipt currency",
+            "--path",
+            "src/pay.rs",
+        ],
+    );
+    assert_eq!(ids(&p), ["local:zone", "local:text"]);
+    let score = |i: usize| p["items"][i]["score_micros"].as_u64().unwrap();
+    assert!(score(0) < score(1));
+}
+#[test]
+fn a_retired_title_leads_to_the_replacement() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(
+        cwd,
+        "old",
+        "title: Payout schedule\nstatus: deprecated\nsuperseded_by: new.md\n",
+        "Settle weekly.",
+    );
+    rule(cwd, "new", "title: Settlement\n", "Settle daily.");
+    let p = ok(cwd, &["pack", "--task", "payout schedule"]);
+    assert_eq!(ids(&p), ["local:new"]);
+    assert_eq!(p["items"][0]["redirects"], json!(["local:old"]));
+    assert_eq!(ok(cwd, &["pack", "--task", "weekly"])["outcome"], "empty");
+    fs::remove_file(cwd.join("knowledge/new.md")).unwrap();
+    let p = ok(cwd, &["pack", "--task", "payout schedule"]);
+    assert_eq!(p["outcome"], "empty");
+    assert_eq!(p["omitted"], json!({"missing_replacement":1}));
 }
 #[test]
 fn excerpt_cannot_satisfy_another_groups_requirement() {

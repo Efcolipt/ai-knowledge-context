@@ -81,6 +81,13 @@ fn explanation() -> Value {
         false,
     )
 }
+fn warnings() -> Value {
+    array(object(
+        "code message",
+        json!({"code":string(),"message":string(),"id":id()}),
+        false,
+    ))
+}
 fn request() -> Value {
     let mut s = schema(
         "request",
@@ -123,7 +130,7 @@ fn packet() -> Value {
             "budget":object("unit limit",json!({"unit":choices("bytes tokens"),"tokenizer":string(),"limit":number()}),false),
             "items":array(item),"omitted":{"type":"object","additionalProperties":number()},
             "omitted_samples":array(object("id reason",json!({"id":id(),"reason":string()}),false)),
-            "warnings":array(object("code message",json!({"code":string(),"message":string(),"id":id()}),false))
+            "warnings":warnings()
         }),
         false,
     )
@@ -138,7 +145,7 @@ fn impact() -> Value {
         "impact",
         "snapshot_id code_base code_ref paths direct indirect unresolved",
         json!({"snapshot_id":pattern(HASH),"code_base":code_ref(),"code_ref":code_ref(),
-    "paths":array(string()),"direct":array(affected.clone()),"indirect":array(affected),"unresolved":array(string())}),
+    "paths":array(string()),"direct":array(affected.clone()),"indirect":array(affected),"unresolved":array(string()),"warnings":warnings()}),
         false,
     )
 }
@@ -218,7 +225,7 @@ fn assets() -> Vec<(&'static str, Value)> {
                 "search",
                 "snapshot_id as_of outcome matches",
                 json!({"snapshot_id":pattern(HASH),"as_of":time(),"outcome":choices("ok empty"),
-        "matches":array(object("id title status trust freshness score_micros reasons",json!({"id":id(),"title":string(),"status":string(),"trust":trust(),"freshness":fresh(),"score_micros":number(),"reasons":array(reason()),"explain":explanation(),"redirects":array(id())}),false))}),
+        "matches":array(object("id title status trust freshness score_micros reasons",json!({"id":id(),"title":string(),"status":string(),"trust":trust(),"freshness":fresh(),"score_micros":number(),"reasons":array(reason()),"explain":explanation(),"redirects":array(id())}),false)),"warnings":warnings()}),
                 false,
             ),
         ),

@@ -37,6 +37,33 @@ pub(crate) fn words(text: &str) -> Vec<String> {
     result
 }
 
+/// English function words that carry no topic. This is the default Lucene set.
+/// Queries drop them. Fields keep them so document lengths stay comparable.
+pub(crate) const STOP_WORDS: [&str; 33] = [
+    "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it",
+    "no", "not", "of", "on", "or", "such", "that", "the", "their", "then", "there", "these",
+    "they", "this", "to", "was", "will", "with",
+];
+
+/// Give an English plural and its singular the same index key.
+/// A key need not be a word. For example, `cookies` and `cookie` both become `cooky`.
+/// Verb forms stay distinct, so `logging` does not match a rule about logs.
+pub(crate) fn fold(mut word: String) -> String {
+    if word.len() > 2 && word.ends_with('s') && !word.ends_with("ss") && !word.ends_with("us") {
+        word.pop();
+    }
+    if word.ends_with("ie") {
+        word.truncate(word.len() - 2);
+        word.push('y');
+    } else if ["che", "she", "sse", "xe"]
+        .iter()
+        .any(|s| word.ends_with(s))
+    {
+        word.pop();
+    }
+    word
+}
+
 /// Lookup tables and diagnostics shared across requests on one snapshot.
 pub(crate) struct Index {
     pub snapshot: String,
@@ -46,7 +73,7 @@ pub(crate) struct Index {
     pub docs: Vec<Concept>,
     pub ids: BTreeMap<String, usize>,
     pub bundles: BTreeMap<String, Value>,
-    /// For each normalized term, pairs of document position and term frequency.
+    /// For each folded term, pairs of document position and term frequency.
     pub postings: BTreeMap<String, Vec<(usize, u32)>>,
     /// Normalized identifiers, titles and tags for whole-field matches.
     pub exact: BTreeMap<String, Vec<usize>>,
@@ -74,8 +101,10 @@ impl Index {
         let mut reverse = vec![Vec::new(); ids.len()];
         for (i, d) in corpus.docs.iter_mut().enumerate() {
             d.edges.retain(|id| ids.contains_key(id));
-            for target in &d.edges {
-                reverse[ids[target]].push(i)
+            for target in d.edges.iter().chain(&d.requires).collect::<BTreeSet<_>>() {
+                if let Some(&j) = ids.get(target) {
+                    reverse[j].push(i)
+                }
             }
             if d.requires.iter().any(|id| !ids.contains_key(id)) {
                 d.invalid_requires = true;
@@ -105,7 +134,7 @@ impl Index {
                     exact.entry(tokens.join(" ")).or_default().push(i)
                 }
                 for token in tokens {
-                    *counts.entry(token).or_default() += 1;
+                    *counts.entry(fold(token)).or_default() += 1;
                 }
             }
             for field in [
@@ -113,7 +142,7 @@ impl Index {
                 &d.body.visible,
             ] {
                 for token in words(field) {
-                    *counts.entry(token).or_default() += 1;
+                    *counts.entry(fold(token)).or_default() += 1;
                 }
             }
             lengths.push(counts.values().map(|&n| n as usize).sum());
@@ -139,17 +168,30 @@ impl Index {
         })
     }
 
-    /// Count blocking findings without treating policy warnings as malformed input.
-    pub fn errors(&self) -> usize {
-        self.findings
-            .iter()
-            .filter(|d| d.severity == "error")
-            .count()
+    /// List blocking findings without treating policy warnings as malformed input.
+    pub fn errors(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.findings.iter().filter(|d| d.severity == "error")
+    }
+
+    /// Warn when malformed files are missing from every result on this snapshot.
+    pub fn warnings(&self) -> Vec<Value> {
+        if self.errors().next().is_none() {
+            return Vec::new();
+        }
+        vec![
+            json!({"code":"INCOMPLETE_SCAN","message":"Malformed files were excluded. Run openctx check."}),
+        ]
     }
 }
 
-/// Distinct normalized query terms in deterministic iteration order.
-pub(crate) type Terms = BTreeSet<String>;
+/// A distinct query term with its spelling in the task and its BM25 weight.
+pub(crate) struct Term {
+    pub word: String,
+    pub idf: f64,
+}
+
+/// Query terms by folded key in deterministic iteration order.
+pub(crate) type Terms = BTreeMap<String, Term>;
 
 #[cfg(test)]
 mod tests {
@@ -159,5 +201,25 @@ mod tests {
             super::words("HTTPServer/myURL.api_name-v2+Ａ.B"),
             ["http", "server", "my", "url", "api", "name", "v2", "a", "b"]
         );
+    }
+
+    #[test]
+    fn plurals_share_a_key() {
+        let key = |word: &str| super::fold(word.into());
+        for (one, many) in [
+            ("refund", "refunds"),
+            ("retry", "retries"),
+            ("cookie", "cookies"),
+            ("cache", "caches"),
+            ("match", "matches"),
+            ("address", "addresses"),
+            ("index", "indexes"),
+            ("id", "ids"),
+        ] {
+            assert_eq!(key(one), key(many));
+        }
+        for word in ["is", "status", "access", "logging", "правила"] {
+            assert_eq!(key(word), word);
+        }
     }
 }

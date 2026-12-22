@@ -4,7 +4,7 @@ The Rust implementation, evaluation corpus and tooling are first-party. The proj
 
 ## Open Knowledge Format
 
-The submodule at `upstream/okf` references [open-knowledge-format/open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format/tree/dfef2d1572aba0f9a1b7d305f6cf02836b62cce1), revision `dfef2d1572aba0f9a1b7d305f6cf02836b62cce1`, under [Apache-2.0](https://github.com/open-knowledge-format/open-knowledge-format/blob/dfef2d1572aba0f9a1b7d305f6cf02836b62cce1/LICENSE.md). The reference specification, Skills and helpers are unmodified. The optional `npx skills add` installation reads `okf-consume` and `okf-generate` from this revision, including their references and scripts. Upstream files stay outside the Cargo archive. The packaged manifest records a revision and file hashes only.
+The contributor submodule at `upstream/okf` references [open-knowledge-format/open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format/tree/dfef2d1572aba0f9a1b7d305f6cf02836b62cce1), revision `dfef2d1572aba0f9a1b7d305f6cf02836b62cce1`, under [Apache-2.0](https://github.com/open-knowledge-format/open-knowledge-format/blob/dfef2d1572aba0f9a1b7d305f6cf02836b62cce1/LICENSE.md). The reference specification, Skills and helpers are unmodified. Upstream files stay outside the Cargo archive. The packaged manifest records a revision and file hashes only.
 
 ## Dependencies
 

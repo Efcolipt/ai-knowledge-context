@@ -19,7 +19,7 @@ use {
 };
 pub(crate) use {
     snapshot::scan,
-    write::{init, skill_file},
+    write::{init, skill_files},
 };
 
 /// The directory anchoring relative paths and its validated configuration.

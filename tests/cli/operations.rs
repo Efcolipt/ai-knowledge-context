@@ -14,13 +14,17 @@ fn init_skill_dry_run_and_replacement() {
     assert!(cwd.join("knowledge/test.md").is_file());
     response(cwd, &["init", "--root", "different"], 7);
     assert!(!cwd.join("different").exists());
-    let source = include_str!("../../skills/openctx-workflow/SKILL.md");
-    run(cwd, &["skill", "print"])
-        .assert()
-        .success()
-        .stdout(source);
+    let workflow = include_str!("../../skills/openctx-workflow/SKILL.md");
+    let author = include_str!("../../skills/openctx-author/SKILL.md");
+    for (args, text) in [
+        (&["skill", "print"][..], workflow),
+        (&["skill", "print", "author"][..], author),
+    ] {
+        run(cwd, args).assert().success().stdout(text);
+    }
     for target in ["agents", "claude"] {
-        let path = format!(".{target}/skills/openctx-workflow/SKILL.md");
+        let file = |name| format!(".{target}/skills/openctx-{name}/SKILL.md");
+        let path = file("author");
         let install = ["skill", "install", "--target", target];
         let check = ["skill", "check", "--target", target];
         assert_eq!(response(cwd, &check, 7)["code"], "SKILL_DRIFT");
@@ -29,11 +33,15 @@ fn init_skill_dry_run_and_replacement() {
         assert_eq!(ok(cwd, &install)["changed"], true);
         assert_eq!(ok(cwd, &install)["changed"], false);
         ok(cwd, &check);
-        assert_eq!(fs::read_to_string(cwd.join(&path)).unwrap(), source);
+        let read = |path: &str| fs::read_to_string(cwd.join(path)).unwrap();
+        assert_eq!(read(&path), author);
+        assert_eq!(read(&file("workflow")), workflow);
         write(cwd, &path, "user data");
+        fs::remove_file(cwd.join(file("workflow"))).unwrap();
         response(cwd, &install, 7);
         response(cwd, &check, 7);
-        assert_eq!(fs::read_to_string(cwd.join(&path)).unwrap(), "user data");
+        assert_eq!(read(&path), "user data");
+        assert!(!cwd.join(file("workflow")).exists());
         ok(cwd, &["skill", "install", "--target", target, "--replace"]);
         ok(cwd, &check);
         assert_eq!(
@@ -130,6 +138,42 @@ fn no_symlink_traversal_or_document_execution() {
     assert!(data.contains("```````text\n") && !data.contains('\u{1b}'));
     assert!(!cwd.join("executable").exists());
     assert_eq!(ok(cwd, &["pack", "--task", "private"])["outcome"], "empty");
+}
+#[test]
+fn gate_holds_when_held_out_tasks_are_sentences() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/eval");
+    let dir = tempdir().unwrap();
+    let cases = fs::read_to_string(root.join("held-out.jsonl")).unwrap();
+    for sentence in [
+        "Add a test for {}",
+        "Fix the bug in {} for the next release",
+    ] {
+        let mut wrapped = String::new();
+        for line in cases.lines() {
+            let mut case: Value = serde_json::from_str(line).unwrap();
+            // An exact ID is a lookup, so it stays as written.
+            if let Some(task) = case["request"]["task"]
+                .as_str()
+                .filter(|t| !t.contains(':'))
+            {
+                case["request"]["task"] = json!(sentence.replace("{}", task));
+            }
+            wrapped += &format!("{case}\n");
+        }
+        write(dir.path(), "cases.jsonl", &wrapped);
+        let file = dir.path().join("cases.jsonl");
+        let r = ok(
+            &root,
+            &[
+                "eval",
+                "--cases",
+                file.to_str().unwrap(),
+                "--compare",
+                "--gate",
+            ],
+        );
+        assert_eq!(r["gate"]["passed"], true, "{sentence}");
+    }
 }
 #[test]
 fn gate_uses_held_out_labels_after_selection() {

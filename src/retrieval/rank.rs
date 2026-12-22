@@ -2,7 +2,7 @@
 
 use {
     super::*,
-    crate::index::{Terms, words},
+    crate::index::{STOP_WORDS, Term, Terms, fold, words},
 };
 
 /// Compare the full selection policy with the lexical baseline on the same index.
@@ -30,7 +30,7 @@ pub(crate) struct Hit {
 }
 
 /// Round scores to millionths for sorting and wire output.
-fn micros(score: f64) -> u64 {
+pub(crate) fn micros(score: f64) -> u64 {
     (score * 1_000_000.0).round() as u64
 }
 impl Hit {
@@ -49,6 +49,13 @@ impl Hit {
     /// Sum the unrounded weights before converting the total to millionths.
     pub fn score(&self) -> u64 {
         micros(self.weights().iter().sum())
+    }
+
+    /// Rank mandatory documents first, then path matches, then the total score.
+    /// BM25 has no upper bound, so a fixed path weight alone cannot keep a rule for
+    /// the changed files above unrelated text matches.
+    fn priority(&self) -> (bool, bool, u64) {
+        (self.required, !self.patterns.is_empty(), self.score())
     }
 
     /// Label positive signals and include mandatory status assigned during packet fitting.
@@ -91,17 +98,6 @@ pub(crate) struct Ranked {
     pub terms: Terms,
 }
 
-/// Place mandatory documents first, then sort by descending score and lexical ID order.
-fn order(hits: &mut [Hit]) {
-    hits.sort_unstable_by_key(|h| {
-        (
-            std::cmp::Reverse(h.required),
-            std::cmp::Reverse(h.score()),
-            h.doc,
-        )
-    });
-}
-
 /// Resolve required IDs and compute BM25 statistics over eligible documents.
 /// Full ranking adds exact matches and contextual signals. When requested, it
 /// expands one graph hop. Audit mode keeps in-scope states visible and skips expansion.
@@ -115,7 +111,14 @@ pub(crate) fn rank(
     let full = strategy == Strategy::Full;
     let query = words(&req.task);
     let normalized = query.join(" ");
-    let terms: Terms = query.into_iter().collect();
+    let mut terms = Terms::new();
+    for word in query {
+        if !STOP_WORDS.contains(&word.as_str()) {
+            terms
+                .entry(fold(word.clone()))
+                .or_insert(Term { word, idf: 0. });
+        }
+    }
     let mut gaps = BTreeMap::new();
     let mut docs = Vec::with_capacity(index.docs.len());
     let mut count = 0usize;
@@ -170,44 +173,42 @@ pub(crate) fn rank(
         }
     }
     if full {
-        for &i in index.exact.get(&normalized).into_iter().flatten() {
-            if excluded[i] != Some("deprecated") {
-                docs[i].exact = true;
-            }
-        }
-        for (i, d) in index.docs.iter().enumerate() {
-            if !req.includes(&d.alias) {
-                continue;
-            }
-            let local = d.id.split_once(':').map_or("", |(_, p)| p);
-            if req.task.trim() != local && req.task.trim() != d.id {
-                continue;
-            }
-            if excluded[i] == Some("deprecated") {
-                match redirect(index, i) {
-                    Ok((target, chain)) => {
-                        docs[target].exact = true;
-                        if docs[target].redirects.is_empty() {
-                            docs[target].redirects = chain;
-                        }
+        let named: BTreeSet<_> = index
+            .exact
+            .get(&normalized)
+            .into_iter()
+            .flatten()
+            .chain(index.ids.get(req.task.trim()))
+            .copied()
+            .collect();
+        for i in named {
+            let (target, chain) = match excluded[i] {
+                Some("out_of_scope") => continue,
+                Some("deprecated") => match redirect(index, i) {
+                    Ok(current) => current,
+                    Err(reason) => {
+                        *gaps.entry(reason).or_default() += 1;
+                        continue;
                     }
-                    Err(reason) => *gaps.entry(reason).or_default() += 1,
-                }
-            } else {
-                docs[i].exact = true;
+                },
+                _ => (i, Vec::new()),
+            };
+            docs[target].exact = true;
+            if docs[target].redirects.is_empty() {
+                docs[target].redirects = chain;
             }
         }
     }
     let avg = (length as f64 / count.max(1) as f64).max(1.);
-    for term in &terms {
-        let Some(postings) = index.postings.get(term) else {
+    for (key, term) in &mut terms {
+        let Some(postings) = index.postings.get(key) else {
             continue;
         };
         let df = postings
             .iter()
             .filter(|(i, _)| excluded[*i].is_none())
             .count();
-        let idf = libm::log(1. + ((count - df) as f64 + 0.5) / (df as f64 + 0.5));
+        term.idf = libm::log(1. + ((count - df) as f64 + 0.5) / (df as f64 + 0.5));
         for &(i, tf) in postings {
             if matches!(excluded[i], Some("out_of_scope" | "deprecated")) {
                 continue;
@@ -215,9 +216,9 @@ pub(crate) fn rank(
             if excluded[i].is_none() {
                 let dl = index.lengths[i] as f64;
                 let tf = f64::from(tf);
-                docs[i].lexical += idf * tf * 2.2 / (tf + 1.2 * (1. - 0.75 + 0.75 * dl / avg));
+                docs[i].lexical += term.idf * tf * 2.2 / (tf + 1.2 * (1. - 0.75 + 0.75 * dl / avg));
             }
-            docs[i].terms.push(term.clone());
+            docs[i].terms.push(term.word.clone());
         }
     }
     let mut seeds = Vec::new();
@@ -235,7 +236,7 @@ pub(crate) fn rank(
         }
     }
     if req.expand && full && !audit {
-        seeds.sort_unstable_by_key(|&i| (std::cmp::Reverse(docs[i].score()), i));
+        seeds.sort_unstable_by_key(|&i| (std::cmp::Reverse(docs[i].priority()), i));
         let mut optional = 0;
         for i in seeds {
             if !docs[i].required {
@@ -252,7 +253,7 @@ pub(crate) fn rank(
                     continue;
                 }
                 let h = &mut docs[j];
-                if h.direct() || h.role || !h.terms.is_empty() {
+                if h.direct() || h.role {
                     h.parents.insert(index.docs[i].id.clone());
                     if h.redirects.is_empty() {
                         h.redirects = chain
@@ -262,7 +263,7 @@ pub(crate) fn rank(
         }
     }
     docs.retain(|h| excluded[h.doc].is_none() && (h.direct() || !h.parents.is_empty()));
-    order(&mut docs);
+    docs.sort_unstable_by_key(|h| (std::cmp::Reverse(h.priority()), h.doc));
     Ok(Ranked {
         hits: docs,
         gaps,

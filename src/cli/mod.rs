@@ -164,11 +164,11 @@ fn dispatch(cli: Cli, now: OffsetDateTime, report_json: &mut bool) -> Result<Out
         }
         Action::Init { root, dry_run } => fs::init(&cwd, &root, dry_run)?,
         Action::Skill { action } => match action {
-            Skill::Print => {
+            Skill::Print { skill } => {
                 if json {
                     return Err(Error::usage("skill print emits raw Markdown only."));
                 }
-                return Ok(Output::new(skill::WORKFLOW.into()));
+                return Ok(Output::new(skill.text().into()));
             }
             Skill::Install {
                 target,

@@ -111,43 +111,48 @@ pub(crate) fn init(cwd: &Path, root: &str, dry: bool) -> Result<Value> {
     )
 }
 
-/// Compare installed bytes with the embedded Skill. Check mode reports drift,
-/// and installation requires explicit replacement when the contents differ.
-pub(crate) fn skill_file(
+/// Compare installed bytes with the embedded Skills, given as directory and content.
+/// Check mode reports drift, and installation requires explicit replacement when the
+/// contents differ. Every file is inspected before the first write.
+pub(crate) fn skill_files(
     cwd: &Path,
-    path: &str,
-    content: &str,
+    skills: &[(String, &str)],
     check: bool,
     dry: bool,
     replace: bool,
 ) -> Result<Value> {
+    let name = "SKILL.md";
     let root = ambient(cwd)?;
-    let (parent, name) = path.rsplit_once('/').ok_or_else(Error::outside)?;
-    let dir = inspect(&root, parent)?;
-    let old = dir
-        .as_ref()
-        .map(|d| existing(d, name))
-        .transpose()?
-        .flatten();
-    let matches = old.as_deref() == Some(content.as_bytes());
-    if !matches {
-        if check {
-            return Err(Error::new(
-                7,
-                "SKILL_DRIFT",
-                "The project Skill is missing or differs from this build.",
-            ));
+    let mut files = Vec::new();
+    let mut stale = Vec::new();
+    for (parent, content) in skills {
+        let old = match inspect(&root, parent)? {
+            Some(dir) => existing(&dir, name)?,
+            None => None,
+        };
+        if old.as_deref() != Some(content.as_bytes()) {
+            if check {
+                return Err(Error::new(
+                    7,
+                    "SKILL_DRIFT",
+                    "A project Skill is missing or differs from this build.",
+                ));
+            }
+            if old.is_some() && !replace {
+                return Err(conflict());
+            }
+            stale.push((parent, content, old.is_some()));
         }
-        if old.is_some() && !replace {
-            return Err(conflict());
-        }
-        if !dry {
+        files.push(json!({"path":format!("{parent}/{name}"),"before":old.map(sha256),"after":sha256(content)}));
+    }
+    if !dry {
+        for (parent, content, exists) in &stale {
             let dir = directory(&root, parent, true)?;
-            publish(&dir, name, content.as_bytes(), replace && old.is_some())?;
+            publish(&dir, name, content.as_bytes(), *exists)?;
         }
     }
     Ok(
-        json!({"schema":"skill.v1","action":if check{"check"}else{"install"},"planned":dry,"changed":!dry&&!matches,
-        "files":[{"path":path,"before":old.map(sha256),"after":sha256(content)}]}),
+        json!({"schema":"skill.v1","action":if check{"check"}else{"install"},"planned":dry,
+        "changed":!dry&&!stale.is_empty(),"files":files}),
     )
 }

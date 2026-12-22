@@ -93,33 +93,44 @@ fn all_published_objects_are_valid() {
 #[test]
 fn skill_frontmatter_and_cli_stay_aligned() {
     use saphyr_parser::{Event, Parser};
-    let text = include_str!("../skills/openctx-workflow/SKILL.md");
-    let (meta, guide) = text
-        .strip_prefix("---\n")
-        .unwrap()
-        .split_once("\n---\n")
-        .unwrap();
-    let tokens = Parser::new_from_str(meta)
-        .map(|event| event.unwrap().0)
-        .filter_map(|event| {
-            if let Event::Scalar(v, ..) = event {
-                Some(v.into_owned())
-            } else {
-                None
-            }
-        })
-        .collect::<Vec<_>>();
-    assert_eq!(tokens[0..3], ["name", "openctx-workflow", "description"]);
-    assert!(!tokens[3].is_empty() && tokens[3].len() < 1024);
     let mut cmd = openctx::command();
     cmd.build();
-    let pack = cmd.find_subcommand("pack").unwrap();
-    for arg in guide.split_whitespace().filter(|s| s.starts_with("--")) {
-        let flag = arg.trim_matches(|c: char| !c.is_alphabetic());
-        assert!(
-            pack.get_arguments().any(|a| a.get_long() == Some(flag)),
-            "{flag}"
-        );
+    for (name, text) in [
+        (
+            "openctx-workflow",
+            include_str!("../skills/openctx-workflow/SKILL.md"),
+        ),
+        (
+            "openctx-author",
+            include_str!("../skills/openctx-author/SKILL.md"),
+        ),
+    ] {
+        let (meta, guide) = text
+            .strip_prefix("---\n")
+            .unwrap()
+            .split_once("\n---\n")
+            .unwrap();
+        let tokens = Parser::new_from_str(meta)
+            .map(|event| event.unwrap().0)
+            .filter_map(|event| {
+                if let Event::Scalar(v, ..) = event {
+                    Some(v.into_owned())
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(tokens[0..3], ["name", name, "description"]);
+        assert!(!tokens[3].is_empty() && tokens[3].len() < 1024);
+        for arg in guide.split_whitespace().filter(|s| s.starts_with("--")) {
+            let flag = arg.trim_matches(|c: char| !c.is_alphabetic());
+            assert!(
+                cmd.get_subcommands()
+                    .flat_map(|c| c.get_arguments())
+                    .any(|a| a.get_long() == Some(flag)),
+                "{flag}"
+            );
+        }
     }
     cmd.debug_assert();
 }

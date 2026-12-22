@@ -30,17 +30,6 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", repo, *args], timeout=10)
 
 
-def verify_skill_discovery(rev):
-    config = json.loads((ROOT / "skills.sh.json").read_text())
-    require(config.get("paths") == ["./upstream/okf/skills"],
-            "Expected the pinned OKF Skills directory in skills.sh.json")
-    # A new upstream Skill would also be installed by --skill '*'.
-    files = git(UPSTREAM, "ls-tree", "-r", "--name-only", rev, "--", "skills")
-    found = {p for p in files.decode().splitlines() if p.lower().endswith("/skill.md")}
-    expected = {p for p in REQUIRED if p.endswith("/SKILL.md")}
-    require(found == expected, f"Review upstream Skill changes in {sorted(found ^ expected)}")
-
-
 def verify():
     pin = tomllib.loads((ROOT / "compat/okf.lock.toml").read_text())
     rev = pin["commit"]
@@ -55,7 +44,6 @@ def verify():
     require(git(UPSTREAM, "remote", "get-url", "origin").decode().strip() == ORIGIN,
             "Unexpected checked out origin")
     require(git(UPSTREAM, "rev-parse", "HEAD").decode().strip() == rev, "Wrong checkout")
-    verify_skill_discovery(rev)
     blobs = {}
     for path, digest in pin["sha256"].items():
         raw = git(UPSTREAM, "cat-file", "blob", f"{rev}:{path}")

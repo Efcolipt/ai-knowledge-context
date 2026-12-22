@@ -1,15 +1,13 @@
 # Maintaining the OKF pin
 
-An ordinary Cargo build uses only [okf.lock.toml](okf.lock.toml). The [agent Skill installer](../docs/workflow.md#installing-agent-skills) and the contributor checks use the same pinned submodule. A missing submodule never triggers a build-time fetch. Verify the configured origin before initializing a checkout.
+An ordinary Cargo build uses only [okf.lock.toml](okf.lock.toml). The reviewed repository is a contributor-only submodule. A missing submodule never triggers a build-time fetch. Verify the configured origin before initializing a checkout.
 
 ```sh
 git submodule update --init --checkout -- upstream/okf
 python3 compat/check.py
 ```
 
-The check compares the staged Git tree entry, origin, checked-out commit and SHA-256 digests of five raw Git blobs. It also checks the [extra discovery path](../skills.sh.json) and flags changes to the upstream Skill set for review. In clean CI the staged tree equals the reviewed commit.
-
-To check discovery from a local checkout, initialize the submodule as above and run `npx skills add . --list` at the repository root. Expect `openctx-workflow`, `okf-consume` and `okf-generate`. When given the GitHub repository name instead of a local path, the Skills CLI fetches the submodule itself.
+The check compares the staged Git tree entry, origin, checked-out commit and SHA-256 digests of five raw Git blobs. In clean CI the staged tree equals the reviewed commit.
 
 The comparison below additionally needs Linux x86_64, Bubblewrap with user namespaces enabled, CPython 3.13.7 and the pinned PyYAML wheel.
 

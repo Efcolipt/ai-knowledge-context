@@ -17,17 +17,15 @@ openctx version --format json
 
 To build from a checkout, use `cargo install --path . --locked`. Append `--features tokenizer` to either install command for offline `cl100k_base` token budgets. Installation writes the Cargo executable only. Project setup and Skill installation are separate commands.
 
-### Install all three agent Skills
+### Install the agent Skills
 
-Run this in your project with Git and Node.js installed. Choose your agent and project scope when prompted.
+Two Skills teach an agent to use the CLI. `openctx-workflow` finds and applies rules. `openctx-author` writes, retires and validates them. Both work through the `openctx` executable and need no Python.
 
 ```sh
-npx skills add 0xFilosoF/openctx --skill '*' --copy
+openctx skill install --target agents
 ```
 
-This installs `openctx-workflow` for task handoffs, `okf-consume` for reading bundles and `okf-generate` for authoring and validation. The [Skills CLI](https://github.com/vercel-labs/skills) fetches both OKF Skills from the pinned upstream revision automatically.
-
-Run `npx skills add 0xFilosoF/openctx --list` to preview the set. See [agent selection and offline installation](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#installing-agent-skills).
+Use `--target claude` for Claude Code. To install with Node.js instead, run `npx skills add 0xFilosoF/openctx --skill '*' --copy` in your project. See [agent selection](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md#installing-agent-skills).
 
 ## First local run
 
@@ -84,12 +82,12 @@ The nearest `openctx.toml` up to and including the first Git boundary sets the w
 ## Selection and evidence
 
 - IDs combine the alias and the relative Markdown path without the final extension, such as `local:rules/retry`. A nonempty string `type` is enough to define a concept.
-- `x-openctx-paths` adds case-sensitive workspace globs. `*` stays within one component and `**` can cross directories. `x-openctx-roles` boosts relevant records. `x-openctx-owner` supplies the review contact in impact reports.
+- `x-openctx-paths` adds case-sensitive workspace globs. Rules for the changed paths come before text matches. `*` stays within one component and `**` can cross directories. `x-openctx-roles` boosts relevant records. `x-openctx-owner` supplies the review contact in impact reports.
 - `x-openctx-requires` lists same-bundle paths such as `["/rules/identity.md"]`. Each `--require ID` and its dependencies must appear in full. An impossible requirement fails the request.
 - Defaults are 16,384 UTF-8 bytes and eight concepts. For a tokenizer build, use `--budget 2048 --tokenizer cl100k_base`. Limits cover the final serialization, including the last newline. Only complete sections or blocks can replace optional bodies.
-- A packet reports `ok`, `partial` or `empty`. Review warnings and omission counts. `--require-match` makes an empty lookup fail. `--allow-partial` permits recoverable format failures only. `--original` on get and `--all-statuses` on search are audit views.
+- A packet reports `ok`, `partial` or `empty`. `partial` means that a rule was omitted or cut. Review warnings, omission counts and items with `excerpt`, and read a cut rule in full with `openctx get`. `--require-match` makes an empty lookup fail. `--allow-partial` permits recoverable format failures only. `--original` on get and `--all-statuses` on search are audit views.
 - For a reproducible handoff, fix `--as-of`, pass `--expect-snapshot` and repeat shared `--require` IDs. A role is a relevance hint. `--only` limits ranking within a snapshot that still reads every configured root. Configure separate workspaces for different access rights.
-- Only `--base REV` uses Git. `--head REV` defaults to HEAD. Committed changes are compared with local knowledge. Record the code revision separately for non-Git requests.
+- Only `--base REV` uses Git. `--head REV` defaults to HEAD. The changes since their merge base are compared with local knowledge. A shallow clone may lack that commit, so fetch the full history in CI. Record the code revision separately for non-Git requests.
 
 ## Exit codes
 
@@ -114,7 +112,7 @@ The 0.1 interface supports one optional graph hop, at most eight redirect hops, 
 
 - [Rust API documentation](https://docs.rs/openctx/) or run `cargo doc --locked --no-deps --open` from a checkout
 - [Command reference](https://github.com/0xFilosoF/openctx/blob/main/docs/cli.md) and [technical specification](https://github.com/0xFilosoF/openctx/blob/main/docs/technical-specification.md)
-- [Agent handoffs and client status](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md) and [workflow Skill](skills/openctx-workflow/SKILL.md)
+- [Agent handoffs and client status](https://github.com/0xFilosoF/openctx/blob/main/docs/workflow.md) and the [workflow](skills/openctx-workflow/SKILL.md) and [author](skills/openctx-author/SKILL.md) Skills
 - [Evaluation and benchmark method](https://github.com/0xFilosoF/openctx/blob/main/docs/evaluation.md) and [JSON Schemas](schemas/v1/)
 - [Pinned OKF 0.3 specification](https://github.com/open-knowledge-format/open-knowledge-format/blob/dfef2d1572aba0f9a1b7d305f6cf02836b62cce1/SPEC.md) and [compatibility manifest](compat/okf.lock.toml)
 - [Contributing](https://github.com/0xFilosoF/openctx/blob/main/CONTRIBUTING.md) and [security reporting](https://github.com/0xFilosoF/openctx/blob/main/SECURITY.md)

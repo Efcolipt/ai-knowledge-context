@@ -4,7 +4,11 @@
 //! reference when changing user-facing argument descriptions.
 
 use {
-    crate::{domain::*, retrieval::Strategy, skill::Target},
+    crate::{
+        domain::*,
+        retrieval::Strategy,
+        skill::{Guide, Target},
+    },
     clap::{Args, Parser, Subcommand},
     std::path::PathBuf,
 };
@@ -103,25 +107,28 @@ pub(super) enum Action {
         #[arg(long)]
         gate: bool,
     },
-    /// Manage the optional project-scoped workflow.
+    /// Manage the optional project-scoped agent Skills.
     Skill {
         #[command(subcommand)]
         action: Skill,
     },
 }
 
-/// Inspect or manage the project-local workflow file.
+/// Inspect or manage the project-local Skill files.
 #[derive(Subcommand)]
 pub(super) enum Skill {
     /// Print the embedded Markdown exactly.
-    Print,
-    /// Install in the chosen project directory.
+    Print {
+        #[arg(value_enum, default_value = "workflow")]
+        skill: Guide,
+    },
+    /// Install all Skills in the chosen project directory.
     Install {
         #[arg(long, value_enum)]
         target: Target,
         #[arg(long)]
         dry_run: bool,
-        /// Replace a modified installation at the owned path.
+        /// Replace modified installations at the owned paths.
         #[arg(long)]
         replace: bool,
     },
@@ -135,7 +142,7 @@ pub(super) enum Skill {
 /// Optional revisions for adding committed paths to a request.
 #[derive(Args, Default)]
 pub(super) struct Git {
-    /// Compare committed paths from this local revision.
+    /// Add paths changed since the merge base with this local revision.
     #[arg(long, value_name = "REV")]
     pub base: Option<String>,
     /// End revision, defaulting to HEAD.
@@ -230,7 +237,8 @@ pub(super) struct Pack {
     pub tokenizer: Option<String>,
     #[arg(long)]
     pub max_items: Option<usize>,
-    /// Optional neighbor expansion, 0 or 1.
+    /// Use links from matching concepts, 0 or 1. A linked concept that matches
+    /// nothing else is added only when it declares the requested role.
     #[arg(long)]
     pub link_depth: Option<u8>,
     /// Skip recoverable conformance errors and mark the packet partial.

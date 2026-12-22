@@ -31,6 +31,65 @@ fn commit(cwd: &Path, message: &str) {
     git(cwd, &["commit", "--quiet", "-m", message]);
 }
 #[test]
+fn impact_covers_requirements_and_malformed_rules() {
+    let dir = project();
+    let cwd = dir.path();
+    rule(cwd, "base", "", "Base");
+    rule(cwd, "needs", "x-openctx-requires: [/base.md]\n", "Needs");
+    rule(
+        cwd,
+        "both",
+        "x-openctx-requires: [/base.md]\n",
+        "[base](base.md)",
+    );
+    let v = ok(cwd, &["impact", "--path", "knowledge/base.md"]);
+    let indirect: Vec<_> = v["indirect"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| (i["id"].as_str().unwrap(), i["references"].clone()))
+        .collect();
+    assert_eq!(
+        indirect,
+        [
+            ("local:both", json!(["local:base"])),
+            ("local:needs", json!(["local:base"]))
+        ]
+    );
+    assert_eq!(v["warnings"], json!([]));
+    write(cwd, "knowledge/broken.md", "---\ntype: [abc\n---\n");
+    let v = ok(cwd, &["impact", "--path", "knowledge/broken.md"]);
+    assert_eq!(v["unresolved"], json!(["knowledge/broken.md"]));
+    assert_eq!(v["warnings"][0]["code"], "INCOMPLETE_SCAN");
+    let v = ok(cwd, &["search", "needs"]);
+    assert_eq!(v["warnings"][0]["code"], "INCOMPLETE_SCAN");
+    let e = response(cwd, &["get", "local:broken"], 4);
+    assert!(e["message"].as_str().unwrap().contains("malformed"));
+}
+#[test]
+fn comparison_starts_at_the_merge_base() {
+    if Git::new("git").arg("--version").output().is_err() {
+        return;
+    }
+    let dir = project();
+    let cwd = dir.path();
+    rule(cwd, "topic", "x-openctx-paths: [src/topic/**]\n", "Topic");
+    rule(cwd, "other", "x-openctx-paths: [src/other/**]\n", "Other");
+    git(cwd, &["init", "-q", "-b", "trunk"]);
+    commit(cwd, "Initial");
+    git(cwd, &["checkout", "-q", "-b", "topic"]);
+    write(cwd, "src/topic/a.rs", "file");
+    commit(cwd, "Topic");
+    git(cwd, &["checkout", "-q", "trunk"]);
+    write(cwd, "src/other/b.rs", "file");
+    commit(cwd, "Other");
+    let v = ok(cwd, &["impact", "--base", "trunk", "--head", "topic"]);
+    assert_eq!(v["paths"], json!(["src/topic/a.rs"]));
+    assert_eq!(v["code_base"], git(cwd, &["rev-parse", "trunk"]));
+    let p = ok(cwd, &["pack", "--base", "trunk", "--head", "topic"]);
+    assert_eq!(ids(&p), ["local:topic"]);
+}
+#[test]
 fn impact_is_one_reverse_hop_and_git_is_explicit() {
     let dir = project();
     let cwd = dir.path();

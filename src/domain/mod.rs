@@ -20,7 +20,7 @@ use {
 };
 
 /// Ranking revision recorded in packets and version reports.
-pub(crate) const RANKING: &str = "lexical-v1";
+pub(crate) const RANKING: &str = "lexical-v2";
 /// Reviewed OKF manifest embedded in the binary at compile time.
 pub(crate) const PIN: &str = include_str!("../../compat/okf.lock.toml");
 

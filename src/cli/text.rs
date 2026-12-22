@@ -120,5 +120,16 @@ pub(super) fn report(v: &Value) -> String {
         .unwrap(),
         _ => out = json_line(v),
     }
+    if matches!(v["schema"].as_str(), Some("search.v1" | "impact.v1")) {
+        for w in v["warnings"].as_array().into_iter().flatten() {
+            writeln!(
+                out,
+                "warning  {}  {}",
+                field(&w["code"]),
+                field(&w["message"])
+            )
+            .unwrap()
+        }
+    }
     safe(&out)
 }
