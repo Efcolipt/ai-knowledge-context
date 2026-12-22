@@ -9,7 +9,7 @@
 
 ### Changed
 
-- Ranking revision `lexical-v2`, described in [ADR 0004](https://github.com/0xFilosoF/openctx/blob/main/docs/adr/0004-sentence-queries.md). Queries ignore English function words. Plurals match their singulars. Rules for the changed paths come before text matches. An exact retired title or tag leads to the replacement.
+- Ranking revision `lexical-v2`, described in [ADR 0004](https://github.com/0xFilosoF/openctx/blob/main/docs/adr/0004-sentence-queries.md). Queries ignore English function words. Plurals match their singulars. Exact names and rules for the changed paths come before text matches. An exact retired title or tag leads to the replacement.
 - A packet that contains an excerpt is `partial`. Before, a cut rule could arrive with `ok`.
 - Excerpts prefer sections with rare query terms over sections with many common ones.
 - `--base` compares from the merge base, so commits made later on the base branch are left out.

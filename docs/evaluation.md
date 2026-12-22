@@ -43,7 +43,7 @@ python3 scripts/measure.py
 
 The [Rust harness](../benches/retrieval.rs) generates 1,000 files of 4,096 bytes with five deterministic outgoing links per document. It warms the filesystem once and measures 30 new release processes and 30 calls against one prebuilt index. Each call uses the same 12-term task, instant, JSON rendering and 16,384-byte budget. Every result must equal the first packet. The median averages the middle samples and p95 uses nearest rank.
 
-The [raw run](../benches/linux.json) used Linux x86_64, Rust 1.94.0, a Ryzen 7 5800X and NVMe SSD. The host had 64 GiB of RAM. CPU affinity selected four separate cores and the process address-space limit was 8 GiB. This approximates the target machine. A dedicated 8 GiB host and true cold-cache measurements remain untested.
+The [raw run](../benches/linux.json) used Linux x86_64, Rust 1.94.0, a Ryzen 7 5800X and NVMe SSD. The host had 64 GiB of RAM. CPU affinity selected four separate cores and the process address-space limit was 8 GiB. This approximates the target machine. A dedicated 8 GiB host and true cold-cache measurements remain untested. The run predates `lexical-v2`.
 
 | Query | Median | p95 | Initial target |
 | --- | ---: | ---: | ---: |
